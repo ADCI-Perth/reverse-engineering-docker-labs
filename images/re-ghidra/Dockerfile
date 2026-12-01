@@ -49,6 +49,9 @@ RUN set -eux; \
 # Results land in /natives/<module path>/os/linux_arm_64 and are copied over /opt/ghidra.
 FROM base AS natives
 ARG TARGETARCH
+# Parallel compile jobs. Gradle defaults to one per CPU, which runs out of memory on small
+# builders (e.g. a 2 GB Docker Desktop VM emulating arm64 under QEMU).
+ARG NATIVE_BUILD_WORKERS=2
 RUN --mount=type=bind,from=ghidra,source=/opt/ghidra,target=/opt/ghidra,rw \
     set -eux; \
     mkdir -p /natives; \
@@ -56,18 +59,29 @@ RUN --mount=type=bind,from=ghidra,source=/opt/ghidra,target=/opt/ghidra,rw \
       apt-get update; \
       apt-get install -y --no-install-recommends gcc g++ make; \
       cd /opt/ghidra/support/gradle; \
-      ./gradlew --no-daemon buildNatives; \
+      ./gradlew --no-daemon --max-workers="${NATIVE_BUILD_WORKERS}" \
+        -Dorg.gradle.jvmargs=-Xmx768m buildNatives; \
       cd /opt/ghidra; \
+      # The release ships no linux_arm_64 dirs, so every one present now was just built.
+      # Accept both <module>/build/os/linux_arm_64 and <module>/os/linux_arm_64.
       found=0; \
-      for d in $(find . -type d -path '*/build/os/linux_arm_64'); do \
-        mod="${d%/build/os/linux_arm_64}"; \
-        mkdir -p "/natives/${mod}/os"; \
-        cp -a "$d" "/natives/${mod}/os/linux_arm_64"; \
+      for d in $(find . -type d -path '*/os/linux_arm_64'); do \
+        mod="${d%/os/linux_arm_64}"; \
+        mod="${mod%/build}"; \
+        mkdir -p "/natives/${mod}/os/linux_arm_64"; \
+        cp -a "$d/." "/natives/${mod}/os/linux_arm_64/"; \
         found=1; \
       done; \
       [ "$found" = 1 ]; \
+      find /natives -type f; \
       test -x /natives/Ghidra/Features/Decompiler/os/linux_arm_64/decompile; \
+      test -x /natives/Ghidra/Features/Decompiler/os/linux_arm_64/sleigh; \
     fi
+
+# Export-only stage for checking the natives (docker buildx build --target natives-export
+# -o type=local,dest=DIR). Not part of the final image.
+FROM scratch AS natives-export
+COPY --from=natives /natives/ /
 
 # ---- final image
 FROM base

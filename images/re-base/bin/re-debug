@@ -6,7 +6,8 @@ bin="${1:-}"
 re_check_target re-debug "$bin"
 shift
 if [ "$(re_mode)" = native ]; then
-  exec gdb "$bin" "$@"
+  # Start stopped at the entry point, like the qemu gdbstub, so commands match on every host.
+  exec gdb -ex starti "$bin" "$@"
 fi
 
 re_qemu_env

@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# re-trace <bin> [args...]: system-call trace (to stderr) of an x86-64 ELF.
+. "$(dirname "$(readlink -f "$0")")/re-common.sh"
+re_check_target re-trace "${1:-}"
+if [ "$(re_mode)" = qemu ]; then
+  re_qemu_env
+  exec qemu-x86_64 -strace "$@"
+fi
+exec strace -f "$@"

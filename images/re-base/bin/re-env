@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Prints the host architecture and how x86-64 binaries will be run here.
+. "$(dirname "$(readlink -f "$0")")/re-common.sh"
+echo "host_arch=$(re_host_arch)"
+echo "mode=$(re_mode)"

@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# re-debug <bin> [gdb args...]: debug an x86-64 ELF with gdb (GEF loads via ~/.gdbinit).
+# On ARM hosts: qemu-x86_64 gdbstub + gdb-multiarch.
+. "$(dirname "$(readlink -f "$0")")/re-common.sh"
+bin="${1:-}"
+re_check_target re-debug "$bin"
+shift
+if [ "$(re_mode)" = native ]; then
+  exec gdb "$bin" "$@"
+fi
+
+re_qemu_env
+port="$(re_free_port)" || re_die re-debug "could not find a free port"
+qemu-x86_64 -g "$port" "$bin" >/dev/null &
+qpid=$!
+cleanup() { kill "$qpid" 2>/dev/null; wait "$qpid" 2>/dev/null; }
+trap cleanup EXIT
+trap 'exit 130' INT TERM
+# Wait (up to ~5s) for the gdbstub to listen. Do not probe by connecting: qemu accepts
+# only one connection, so a probe would use it up. Read the listening sockets instead.
+hexport="$(printf '%04X' "$port")"
+for _ in $(seq 1 50); do
+  grep -qiE ":$hexport [0-9A-F:]+ 0A " /proc/net/tcp /proc/net/tcp6 2>/dev/null && break
+  kill -0 "$qpid" 2>/dev/null || re_die re-debug "qemu-x86_64 exited before gdb could connect"
+  sleep 0.1
+done
+gdb-multiarch -ex 'set architecture i386:x86-64' -ex "target remote :$port" "$bin" "$@"

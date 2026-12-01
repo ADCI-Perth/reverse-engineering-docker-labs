@@ -1,0 +1,13 @@
+# Openbox autostart for the CYB307 Ghidra desktop (copied to ~/.config/openbox/autostart on first run).
+# On first launch, point Ghidra's project directory at /workspace so projects sit next to the
+# lab binaries (and survive container rebuilds when /workspace is a bind mount).
+props=/opt/ghidra/Ghidra/application.properties
+gver="$(sed -n 's/^application.version=//p' "$props")"
+grel="$(sed -n 's/^application.release.name=//p' "$props")"
+gprefs="$HOME/.config/ghidra/ghidra_${gver}_${grel}/preferences"
+if [ ! -f "$gprefs" ] && [ -d /workspace ]; then
+  mkdir -p "$(dirname "$gprefs")"
+  printf 'ProjectDirectory=/workspace\nLastNewProjectDirectory=/workspace\n' > "$gprefs"
+fi
+cd /workspace 2>/dev/null || cd "$HOME"
+/opt/ghidra/ghidraRun &

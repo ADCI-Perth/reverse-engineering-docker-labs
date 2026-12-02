@@ -2,3 +2,5 @@ workspace/*
 !workspace/.keep
 .env
 *.log
+*.tar
+*.tar.gz

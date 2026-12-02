@@ -12,6 +12,13 @@ lab is in [`labs/week01`](labs/week01/README.md).
   **Engine running**.
 - **macOS (Apple silicon):** download the **Apple chip** build, drag it to Applications and
   start it. Wait for "Engine running".
+- **macOS (Intel):** download the **Intel chip** build instead. Everything else is the same;
+  the images run natively and no emulation is involved.
+- **Windows: virtualisation must be on.** Docker needs hardware virtualisation (Intel VT-x /
+  AMD-V, called "Virtualization Technology" or "SVM Mode") enabled in your BIOS/UEFI. Check in
+  Task Manager -> Performance -> CPU: "Virtualization: Enabled". If it says Disabled, enable it
+  in the BIOS (search your laptop model for how). WSL 2 must also be installed: in PowerShell
+  run `wsl --install`, restart, then start Docker Desktop.
 - **Git:** install Git from <https://git-scm.com/downloads> if `git --version` fails.
   (Mac users may be offered Xcode command-line tools: accept.)
 
@@ -26,6 +33,10 @@ Docker Desktop -> **Settings -> Resources**:
 
 Click **Apply & restart**.
 
+**Sanity check:** in a terminal run `docker version`. You should see both a **Client** and a
+**Server** section. If the Server section is missing or shows an error, Docker Desktop is
+not running yet (wait for "Engine running").
+
 **Docker will not start on an 8 GB laptop?** That happens when memory plus swap is more
 than Windows can give it. Lower Memory (4 GB is enough to run Week 1) and set Swap to 0
 or 1 GB, apply, and close other big programs (browsers, Teams) first. If you use the
@@ -35,12 +46,18 @@ Desktop again.
 
 ## 3. Get the lab files
 
-Open PowerShell (Windows) or Terminal (Mac) in a folder you keep your coursework in:
+Open PowerShell (Windows: press the Windows key, type `PowerShell`, Enter) or Terminal
+(Mac: Cmd+Space, type `Terminal`, Enter) and move to a folder you keep your coursework in
+(for example `cd Documents`):
 
 ```
 git clone https://github.com/ADCI-Perth/reverse-engineering-docker-labs.git
 cd reverse-engineering-docker-labs
 ```
+
+Every `.e.ps1` / `make` command in this guide is run in that `reverse-engineering-docker-labs`
+folder. (Windows tip: in File Explorer, open the folder, click the address bar, type
+`powershell` and press Enter to get a PowerShell already in the right place.)
 
 A folder with spaces in its name (for example "My Uni Work") is fine.
 
@@ -107,7 +124,8 @@ not be asked again after `stop-week` / `run-week`. Stop the lab with
 
 Your lecturer can give you a USB stick containing `re-base-latest-<arch>.tar` and
 `re-ghidra-latest-<arch>.tar`, where `<arch>` is `amd64` (Windows / Intel) or `arm64`
-(Apple silicon Mac). Copy the two files for your machine into the repository folder, then:
+(Apple silicon Mac). Copy the two files for your machine into the repository folder (`*.tar` files there are
+ignored by git), then:
 
 ```
 docker load -i re-base-latest-amd64.tar

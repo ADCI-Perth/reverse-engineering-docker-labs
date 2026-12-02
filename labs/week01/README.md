@@ -45,6 +45,10 @@ Browse to <http://localhost:3070>. Ghidra runs in your browser; the first time,
 accept Ghidra's user agreement. Your settings are kept between sessions. Put
 Ghidra projects under `/workspace` so you keep them.
 
+New Project and Import File are in Ghidra's **project window**, not in the
+CodeBrowser where you read code (File → Close Tool takes you back). If you
+close Ghidra and the page goes black, right-click the desktop and choose **Ghidra**.
+
 ## Apple-silicon Macs
 
 The images are multi-arch, so Docker pulls native arm64 images. The vaults are

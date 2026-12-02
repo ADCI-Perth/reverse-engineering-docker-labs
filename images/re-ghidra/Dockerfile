@@ -98,7 +98,12 @@ ENV TITLE="CYB307 Ghidra" \
 COPY --from=ghidra /opt/ghidra /opt/ghidra
 COPY --from=natives /natives/ /opt/ghidra/
 COPY root/ /
+# The base openbox config maximises every window. With no taskbar, Ghidra's CodeBrowser then hides
+# the Project window (where File > New Project lives), so let windows open at their normal size.
+# root/defaults/menu.xml adds a "Ghidra" item to the right-click menu to relaunch it if closed.
 RUN set -eux; \
+    sed -i 's#<application class="\*"><maximized>yes</maximized></application>##' /etc/xdg/openbox/rc.xml; \
+    if grep -q '<maximized>yes</maximized>' /etc/xdg/openbox/rc.xml; then exit 1; fi; \
     ln -s /opt/ghidra/ghidraRun /usr/local/bin/ghidraRun; \
     ln -s /opt/ghidra/support/analyzeHeadless /usr/local/bin/analyzeHeadless; \
     chmod 0755 /defaults/autostart; \

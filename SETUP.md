@@ -118,6 +118,8 @@ not be asked again after `stop-week` / `run-week`. Stop the lab with
 | "Docker is not reachable" | Start Docker Desktop and wait for "Engine running". |
 | Docker will not start on an 8 GB laptop | Step 2: memory 4 GB, swap 0 to 1 GB, close other programs. |
 | Port 3070 already in use | Stop whatever uses it (`.\re.ps1 stop-all`), then retry. |
+| Ghidra's File menu has no New Project | You are in the CodeBrowser. Use File → Close Tool to get back to the project window. |
+| Ghidra page is black | Right-click the desktop and choose Ghidra. If it stays black, restart Docker Desktop, then run the week again. |
 | Ghidra asks for the user agreement every time | Do not run `clean-all` between sessions; it deletes the saved settings volume. |
 
 ## USB fallback (no home internet)

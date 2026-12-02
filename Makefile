@@ -1,5 +1,5 @@
 # CYB307 labs (Mac/Linux). Windows: use .\re.ps1 instead.
-TAG ?= latest
+TAG ?= $(or $(RE_TAG),latest)
 export RE_TAG := $(TAG)
 REG := ghcr.io/adci-perth
 

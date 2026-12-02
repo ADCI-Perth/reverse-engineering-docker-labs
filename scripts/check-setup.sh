@@ -3,6 +3,7 @@
 # Calls `docker` through PATH.
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 tag="${RE_TAG:-latest}"
+limit="${CHECK_SETUP_TIMEOUT:-20}"
 ws="${CHECK_SETUP_WORKSPACE:-$root/workspace}"
 fail=0
 ok()  { echo "OK   $*"; }
@@ -61,14 +62,14 @@ else
   esac
 fi
 
-# 5. /workspace writable from a container. Bounded to about 20 s: an unshared folder can hang Docker Desktop.
+# 5. /workspace writable from a container. Bounded to about 20 s (CHECK_SETUP_TIMEOUT overrides, for tests): an unshared folder can hang Docker Desktop.
 if [ "$docker_up" = 1 ]; then
   mkdir -p "$ws" 2>/dev/null
   tmo="$(mktemp)"
   MSYS_NO_PATHCONV=1 docker run --rm -v "$ws:/workspace" "ghcr.io/adci-perth/re-base:$tag" \
     sh -c 'touch /workspace/.check && rm -f /workspace/.check' >/dev/null 2>&1 &
   pid=$!
-  ( sleep 20; kill "$pid" 2>/dev/null && echo timeout > "$tmo" ) >/dev/null 2>&1 &
+  ( sleep "$limit"; kill "$pid" 2>/dev/null && echo timeout > "$tmo" ) >/dev/null 2>&1 &
   watcher=$!
   wait "$pid" 2>/dev/null; rc=$?
   kill "$watcher" 2>/dev/null; wait "$watcher" 2>/dev/null

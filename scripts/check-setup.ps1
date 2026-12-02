@@ -2,7 +2,8 @@
 $ErrorActionPreference = 'Continue'
 $root = Split-Path -Parent $PSScriptRoot
 $tag = if ($env:RE_TAG) { $env:RE_TAG } else { 'latest' }
-$ws = Join-Path $root 'workspace'
+$ws = if ($env:CHECK_SETUP_WORKSPACE) { $env:CHECK_SETUP_WORKSPACE } else { Join-Path $root 'workspace' }
+$limit = if ($env:CHECK_SETUP_TIMEOUT) { [int]$env:CHECK_SETUP_TIMEOUT } else { 20 }
 $script:fail = 0
 function Ok($m)  { Write-Host "OK   $m" }
 function Bad($m) { Write-Host "FAIL $m"; $script:fail = 1 }
@@ -56,7 +57,7 @@ if ($dockerUp) {
     docker run --rm -v "${w}:/workspace" "ghcr.io/adci-perth/re-base:$t" sh -c 'touch /workspace/.check && rm -f /workspace/.check' *> $null
     $LASTEXITCODE
   } -ArgumentList $ws, $tag
-  $done = Wait-Job $job -Timeout 20
+  $done = Wait-Job $job -Timeout $limit
   $code = $null
   if ($done) { $code = (Receive-Job $job | Select-Object -Last 1) }
   else { Stop-Job $job }

@@ -65,7 +65,7 @@ switch ($Command) {
     docker volume rm cyb307_ghidra_config 2>$null | Out-Null
     Write-Host 'Containers and the saved Ghidra settings are removed. Your files in workspace\ are untouched.'
   }
-  'check-setup' { & (Join-Path $root 'scripts\check-setup.ps1'); exit $LASTEXITCODE }
+  'check-setup' { & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'scripts\check-setup.ps1'); exit $LASTEXITCODE }
   're' {
     $name = 'week01'
     if ($Week) { $name = Get-WeekName $Week }

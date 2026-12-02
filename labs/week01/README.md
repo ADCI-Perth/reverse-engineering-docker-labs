@@ -13,6 +13,16 @@ You need Docker Desktop, set to **6 GB of memory or more**
 (Docker Desktop -> Settings -> Resources). On Windows use PowerShell from the
 repository folder. On Mac or Linux use a terminal.
 
+**Windows, one-time:** PowerShell blocks scripts by default. In PowerShell, in this
+folder, run:
+
+```powershell
+Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+Get-ChildItem -Recurse | Unblock-File
+```
+
+(`Unblock-File` is needed if you downloaded the repository as a zip.)
+
 | Step | Windows (PowerShell) | Mac / Linux |
 |------|----------------------|-------------|
 | Check your machine | `.\re.ps1 check-setup` | `make check-setup` |

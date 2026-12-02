@@ -7,3 +7,4 @@
 *.pptx binary
 *.docx binary
 *.pdf binary
+labs/**/bin/* binary

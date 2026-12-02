@@ -1,0 +1,50 @@
+# Week 1: the workbench (shell + gdb + wrappers) and Ghidra (web desktop).
+# Start:  docker compose up -d     (or: make run-week1 / .\re.ps1 run-week 1)
+# Enter:  docker exec -it week01-workbench bash
+# Ghidra: http://localhost:3070
+name: week01
+
+services:
+  workbench:
+    image: ghcr.io/adci-perth/re-base:${RE_TAG:-latest}
+    container_name: week01-workbench
+    hostname: workbench
+    tty: true
+    stdin_open: true
+    command: ["sleep", "infinity"]
+    working_dir: /workspace
+    cap_add:
+      - SYS_PTRACE          # needed by gdb / strace (re-debug, re-trace)
+    security_opt:
+      - seccomp=unconfined  # ptrace under emulation on Apple Silicon
+    volumes:
+      - ../../workspace:/workspace
+      - ./bin:/workspace/week01:ro
+    networks:
+      - week01_net
+
+  ghidra:
+    image: ghcr.io/adci-perth/re-ghidra:${RE_TAG:-latest}
+    container_name: week01-ghidra
+    hostname: ghidra
+    ports:
+      - "3070:3000"
+    mem_limit: 3g
+    shm_size: "1gb"
+    volumes:
+      - ../../workspace:/workspace
+      - ./bin:/workspace/week01:ro
+      - cyb307_ghidra_config:/config   # keeps Ghidra settings and the accepted user agreement
+    networks:
+      - week01_net
+
+networks:
+  week01_net:
+    name: week01_net
+    ipam:
+      config:
+        - subnet: 10.30.1.0/24
+
+volumes:
+  cyb307_ghidra_config:
+    name: cyb307_ghidra_config

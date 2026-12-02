@@ -2,6 +2,12 @@
 
 Docker-based reverse-engineering labs for CYB307, published for students.
 
+## Start here
+
+1. Install Docker Desktop and give it 6 GB or more of memory.
+2. Check your machine: `.\re.ps1 check-setup` (Windows PowerShell) or `make check-setup` (Mac/Linux).
+3. Follow the lab README: [`labs/week01`](labs/week01/README.md).
+
 Lab environments are added week by week. Your own work goes in `workspace/`
 (its contents are not tracked by git).
 

@@ -87,7 +87,8 @@ COPY --from=natives /natives/ /
 FROM base
 LABEL org.opencontainers.image.title="re-ghidra" \
       org.opencontainers.image.description="CYB307 Ghidra in the browser (KasmVNC)" \
-      org.opencontainers.image.source="https://github.com/ADCI-Perth/reverse-engineering-docker-labs"
+      org.opencontainers.image.source="https://github.com/ADCI-Perth/reverse-engineering-docker-labs" \
+      org.opencontainers.image.licenses="MIT"
 # PUID/PGID 1000: the desktop user "abc" matches the workbench's uid 1000 on /workspace.
 # START_DOCKER=false: the base image can run Docker-in-Docker; we never want it.
 ENV TITLE="CYB307 Ghidra" \

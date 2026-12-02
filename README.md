@@ -11,4 +11,11 @@ Docker-based reverse-engineering labs for CYB307, published for students.
 Lab environments are added week by week. Your own work goes in `workspace/`
 (its contents are not tracked by git).
 
-Licensed under the MIT License.
+Licensed under the MIT License. That covers this repository's own code and scripts.
+
+## Third-party software
+
+The lab images redistribute third-party software under its own licences: Ghidra (Apache-2.0),
+GEF (MIT), capa, FLOSS and capa-rules (Apache-2.0), Eclipse Temurin (GPLv2 with Classpath Exception),
+the linuxserver.io / KasmVNC base image (GPL), and Kali Linux packages (each under its own licence).
+

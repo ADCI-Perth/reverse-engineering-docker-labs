@@ -75,7 +75,7 @@ RUN useradd -m -u 1000 -s /bin/bash analyst && \
     mkdir -p /workspace && chown analyst:analyst /workspace
 COPY --chown=analyst:analyst gdbinit /home/analyst/.gdbinit
 
-# Wrapper scripts (re-*) are added by a later task; only .keep exists until then.
+# Wrapper scripts (re-*).
 COPY bin/ /usr/local/bin/
 RUN rm -f /usr/local/bin/.keep && \
     find /usr/local/bin -maxdepth 1 -name 're-*' -exec sed -i 's/\r$//' {} + -exec chmod 0755 {} +
@@ -83,3 +83,8 @@ RUN rm -f /usr/local/bin/.keep && \
 USER analyst
 WORKDIR /workspace
 CMD ["bash", "-l"]
+
+LABEL org.opencontainers.image.title="re-base" \
+      org.opencontainers.image.description="CYB307 reverse-engineering command-line workbench (Kali)" \
+      org.opencontainers.image.source="https://github.com/ADCI-Perth/reverse-engineering-docker-labs" \
+      org.opencontainers.image.licenses="MIT"

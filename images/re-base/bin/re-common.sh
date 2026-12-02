@@ -39,6 +39,15 @@ re_check_target() {
   esac
 }
 
+# re_target_path <path>: prints <path>, with "./" prepended when it has no "/" so exec/strace
+# find a bare name in the current directory (like running ./name), not on PATH.
+re_target_path() {
+  case "$1" in
+    */*) printf '%s\n' "$1" ;;
+    *) printf './%s\n' "$1" ;;
+  esac
+}
+
 # Let qemu-user find the x86-64 libc on ARM hosts (provided by libc6-dev-amd64-cross).
 re_qemu_env() {
   if [ -z "${QEMU_LD_PREFIX:-}" ] && [ -d /usr/x86_64-linux-gnu ]; then

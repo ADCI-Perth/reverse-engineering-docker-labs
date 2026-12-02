@@ -6,6 +6,7 @@ tag="${RE_TAG:-latest}"
 limit="${CHECK_SETUP_TIMEOUT:-20}"
 ws="${CHECK_SETUP_WORKSPACE:-$root/workspace}"
 fail=0
+images_ok=0
 ok()  { echo "OK   $*"; }
 bad() { echo "FAIL $*"; fail=1; }
 
@@ -40,6 +41,7 @@ if [ "$docker_up" = 1 ]; then
   done
   if [ -z "$missing" ]; then
     ok "Lab images are present"
+    images_ok=1
   else
     bad "Lab images missing:$missing. Run 'make pull' (Windows: .\\re.ps1 pull)."
   fi
@@ -63,10 +65,10 @@ else
 fi
 
 # 5. /workspace writable from a container. Bounded to about 20 s (CHECK_SETUP_TIMEOUT overrides, for tests): an unshared folder can hang Docker Desktop.
-if [ "$docker_up" = 1 ]; then
+if [ "$docker_up" = 1 ] && [ "$images_ok" = 1 ]; then
   mkdir -p "$ws" 2>/dev/null
   tmo="$(mktemp)"
-  MSYS_NO_PATHCONV=1 docker run --rm -v "$ws:/workspace" "ghcr.io/adci-perth/re-base:$tag" \
+  MSYS_NO_PATHCONV=1 docker run --rm --pull never -v "$ws:/workspace" "ghcr.io/adci-perth/re-base:$tag" \
     sh -c 'touch /workspace/.check && rm -f /workspace/.check' >/dev/null 2>&1 &
   pid=$!
   ( sleep "$limit"; kill "$pid" 2>/dev/null && echo timeout > "$tmo" ) >/dev/null 2>&1 &
@@ -79,6 +81,8 @@ if [ "$docker_up" = 1 ]; then
     bad "/workspace is not writable from a container (or timed out). In Docker Desktop open Settings → Resources → File sharing and add this folder, and answer Yes to any file-sharing popup."
   fi
   rm -f "$tmo"
+elif [ "$docker_up" = 1 ]; then
+  bad "/workspace not checked (lab images missing). Run pull first."
 else
   bad "/workspace not checked (Docker is not running)."
 fi

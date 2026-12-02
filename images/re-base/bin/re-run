@@ -2,6 +2,9 @@
 # re-run <bin> [args...]: run an x86-64 ELF (natively, or under qemu-user on ARM hosts).
 . "$(dirname "$(readlink -f "$0")")/re-common.sh"
 re_check_target re-run "${1:-}"
+tgt="$(re_target_path "$1")"
+shift
+set -- "$tgt" "$@"
 if [ "$(re_mode)" = qemu ]; then
   re_qemu_env
   exec qemu-x86_64 "$@"

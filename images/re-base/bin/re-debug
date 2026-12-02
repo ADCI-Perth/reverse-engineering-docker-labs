@@ -4,6 +4,7 @@
 . "$(dirname "$(readlink -f "$0")")/re-common.sh"
 bin="${1:-}"
 re_check_target re-debug "$bin"
+bin="$(re_target_path "$bin")"
 shift
 if [ "$(re_mode)" = native ]; then
   # Start stopped at the entry point, like the qemu gdbstub, so commands match on every host.

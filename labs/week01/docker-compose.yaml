@@ -28,7 +28,7 @@ services:
     container_name: week01-ghidra
     hostname: ghidra
     ports:
-      - "3070:3000"
+      - "127.0.0.1:3070:3000"
     mem_limit: 3g
     shm_size: "1gb"
     volumes:

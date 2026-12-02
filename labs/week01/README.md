@@ -26,8 +26,8 @@ Get-ChildItem -Recurse | Unblock-File
 
 | Step | Windows (PowerShell) | Mac / Linux |
 |------|----------------------|-------------|
-| Check your machine | `.\re.ps1 check-setup` | `make check-setup` |
 | Download the images (first time only, a few GB) | `.\re.ps1 pull` | `make pull` |
+| Check your machine | `.\re.ps1 check-setup` | `make check-setup` |
 | Start Week 1 | `.\re.ps1 run-week 1` | `make run-week1` |
 | Open the workbench shell | `docker exec -it week01-workbench bash` | `docker exec -it week01-workbench bash` |
 

@@ -55,7 +55,7 @@ git clone https://github.com/ADCI-Perth/reverse-engineering-docker-labs.git
 cd reverse-engineering-docker-labs
 ```
 
-Every `.e.ps1` / `make` command in this guide is run in that `reverse-engineering-docker-labs`
+Every `.\re.ps1` / `make` command in this guide is run in that `reverse-engineering-docker-labs`
 folder. (Windows tip: in File Explorer, open the folder, click the address bar, type
 `powershell` and press Enter to get a PowerShell already in the right place.)
 

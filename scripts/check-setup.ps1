@@ -5,6 +5,7 @@ $tag = if ($env:RE_TAG) { $env:RE_TAG } else { 'latest' }
 $ws = if ($env:CHECK_SETUP_WORKSPACE) { $env:CHECK_SETUP_WORKSPACE } else { Join-Path $root 'workspace' }
 $limit = if ($env:CHECK_SETUP_TIMEOUT) { [int]$env:CHECK_SETUP_TIMEOUT } else { 20 }
 $script:fail = 0
+$imagesOk = $false
 function Ok($m)  { Write-Host "OK   $m" }
 function Bad($m) { Write-Host "FAIL $m"; $script:fail = 1 }
 
@@ -26,7 +27,7 @@ if ($dockerUp) {
     $null = docker image inspect "ghcr.io/adci-perth/${i}:$tag" 2>$null
     if ($LASTEXITCODE -ne 0) { $missing += $i }
   }
-  if ($missing.Count -eq 0) { Ok 'Lab images are present' }
+  if ($missing.Count -eq 0) { Ok 'Lab images are present'; $imagesOk = $true }
   else { Bad ("Lab images missing: " + ($missing -join ' ') + ". Run .\re.ps1 pull.") }
 } else {
   Bad 'Docker memory not checked (Docker is not running).'
@@ -50,11 +51,11 @@ else {
 }
 
 # /workspace writable, bounded to 20 s
-if ($dockerUp) {
+if ($dockerUp -and $imagesOk) {
   if (-not (Test-Path $ws)) { New-Item -ItemType Directory -Path $ws | Out-Null }
   $job = Start-Job -ScriptBlock {
     param($w, $t)
-    docker run --rm -v "${w}:/workspace" "ghcr.io/adci-perth/re-base:$t" sh -c 'touch /workspace/.check && rm -f /workspace/.check' *> $null
+    docker run --rm --pull never -v "${w}:/workspace" "ghcr.io/adci-perth/re-base:$t" sh -c 'touch /workspace/.check && rm -f /workspace/.check' *> $null
     $LASTEXITCODE
   } -ArgumentList $ws, $tag
   $done = Wait-Job $job -Timeout $limit
@@ -64,6 +65,7 @@ if ($dockerUp) {
   Remove-Job $job -Force
   if ($done -and $code -eq 0) { Ok '/workspace is writable from the container' }
   else { Bad '/workspace is not writable from a container (or timed out). In Docker Desktop open Settings -> Resources -> File sharing and add this folder, and answer Yes to any file-sharing popup.' }
-} else { Bad '/workspace not checked (Docker is not running).' }
+} elseif ($dockerUp) { Bad '/workspace not checked (lab images missing). Run pull first.' }
+else { Bad '/workspace not checked (Docker is not running).' }
 
 exit $script:fail

@@ -17,9 +17,9 @@ if ($dockerUp) {
   $bytes = (docker info --format '{{.MemTotal}}' 2>$null | Out-String).Trim()
   if ($bytes -match '^\d+$') {
     $mib = [math]::Floor([double]$bytes / 1048576)
-    if ($mib -ge 5500) { Ok "Docker memory: $mib MiB" }
-    else { Bad "Docker memory is only $mib MiB. Set 6 GB or more in Docker Desktop -> Settings -> Resources, then Apply & restart." }
-  } else { Bad "Could not read Docker's memory setting. Set 6 GB or more in Docker Desktop -> Settings -> Resources." }
+    if ($mib -ge 3700) { Ok "Docker memory: $mib MiB" }
+    else { Bad ("Docker has {0:N1} GB; set at least 4 GB (5.5-6 GB recommended) in Docker Desktop -> Settings -> Resources, then Apply & restart. On an 8 GB laptop also set swap to 0-1 GB." -f ($mib / 1024)) }
+  } else { Bad "Could not read Docker's memory setting. Set at least 4 GB (5.5-6 GB recommended) in Docker Desktop -> Settings -> Resources." }
 
   $missing = @()
   foreach ($i in 're-base','re-ghidra') {

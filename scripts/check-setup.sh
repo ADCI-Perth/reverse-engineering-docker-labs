@@ -19,17 +19,17 @@ else
 fi
 
 if [ "$docker_up" = 1 ]; then
-  # 2. Docker memory. Docker Desktop's "6 GB" setting reports about 5.76 GiB, so the bar is 5500 MiB.
+  # 2. Docker memory. Minimum 4 GB. Docker Desktop's "4 GB" setting reports about 3.76 GiB, so the bar is 3700 MiB.
   bytes="$(docker info --format '{{.MemTotal}}' 2>/dev/null | tr -d '[:space:]')"
   case "$bytes" in
     ''|*[!0-9]*)
-      bad "Could not read Docker's memory setting. Set 6 GB or more in Docker Desktop → Settings → Resources." ;;
+      bad "Could not read Docker's memory setting. Set at least 4 GB (5.5–6 GB recommended) in Docker Desktop → Settings → Resources." ;;
     *)
       mib=$((bytes / 1048576))
-      if [ "$mib" -ge 5500 ]; then
+      if [ "$mib" -ge 3700 ]; then
         ok "Docker memory: $mib MiB"
       else
-        bad "Docker memory is only $mib MiB. Set 6 GB or more in Docker Desktop → Settings → Resources, then Apply & restart."
+        bad "Docker has $(awk "BEGIN{printf \"%.1f\", $mib/1024}") GB; set at least 4 GB (5.5–6 GB recommended) in Docker Desktop → Settings → Resources, then Apply & restart. On an 8 GB laptop also set swap to 0–1 GB."
       fi ;;
   esac
 

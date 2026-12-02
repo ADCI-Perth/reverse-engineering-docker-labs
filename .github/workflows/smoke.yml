@@ -1,0 +1,139 @@
+# ARM smoke test: on a native arm64 runner, pull the re-base image that images.yml just
+# published and check the re-* wrappers (QEMU mode) and the week 1 bronze vault. Then check
+# that both images are multi-arch (amd64 + arm64).
+# Runs after a successful images.yml run (using that run's commit sha as the tag), or by hand
+# (tag defaults to latest). Logs are public: never print a password or a flag.
+name: smoke
+
+on:
+  workflow_run:
+    workflows: [images]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Image tag to test"
+        required: false
+        default: latest
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: smoke-${{ github.event.workflow_run.head_sha || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  arm-smoke:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Image names and tag
+        env:
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          tag="${RUN_SHA:-${INPUT_TAG:-latest}}"
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+          echo "BASE=ghcr.io/$owner/re-base" >> "$GITHUB_ENV"
+          echo "GHIDRA=ghcr.io/$owner/re-ghidra" >> "$GITHUB_ENV"
+          echo "testing tag: $tag"
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Pull re-base
+        run: |
+          docker pull "$BASE:$TAG"
+          docker image inspect -f '{{.Os}}/{{.Architecture}}' "$BASE:$TAG"
+
+      - name: Wrapper and bronze vault tests
+        run: |
+          cat > "$RUNNER_TEMP/smoke.sh" <<'EOF'
+          #!/usr/bin/env bash
+          # Runs inside re-base. Fixtures at /fx, week 1 binaries at /vault.
+          fail=0
+          check() { if [ "$2" = 0 ]; then echo "ok   $1"; else echo "FAIL $1"; fail=1; fi; }
+          redact() { sed -E 's/CYB307\{[^}]*\}/[flag redacted]/g'; }
+          cd /fx
+
+          # On ARM the wrappers must pick QEMU; on x86-64 they run natively.
+          case "$(uname -m)" in
+            aarch64|arm64) want_arch=aarch64; want_mode=qemu ;;
+            *)             want_arch=x86_64;  want_mode=native ;;
+          esac
+          out="$(re-env 2>&1)"
+          case "$out" in *"host_arch=$want_arch"*) rc=0 ;; *) rc=1; echo "$out" ;; esac
+          check "re-env host_arch=$want_arch" $rc
+          case "$out" in *"mode=$want_mode"*) rc=0 ;; *) rc=1; echo "$out" ;; esac
+          check "re-env mode=$want_mode" $rc
+
+          out="$(re-run ./hello 2>&1)"
+          [ "$out" = "hello CYB307" ]; rc=$?; [ $rc = 0 ] || echo "got: $out"
+          check "re-run hello" $rc
+
+          out="$(re-run hello 2>&1)"
+          [ "$out" = "hello CYB307" ]; rc=$?; [ $rc = 0 ] || echo "got: $out"
+          check "re-run hello (bare name)" $rc
+
+          out="$(re-debug ./hello -batch -ex 'break main' -ex 'continue' -ex 'info registers rip' 2>&1 </dev/null)"
+          case "$out" in *rip*main*|*main*rip*) rc=0 ;; *) rc=1; echo "$out" ;; esac
+          check "re-debug -batch: break main, rip in main" $rc
+
+          out="$(re-trace ./hello 2>&1 >/dev/null)"
+          case "$out" in *write*) rc=0 ;; *) rc=1; echo "$out" ;; esac
+          check "re-trace hello shows write" $rc
+
+          for cmd in re-run re-debug re-trace; do
+            for tgt in missing hello_arm tiny.exe; do
+              "$cmd" "./$tgt" >/tmp/o 2>/tmp/e </dev/null; rc=$?
+              r=0; [ $rc = 2 ] || r=1; [ "$(wc -l < /tmp/e)" = 1 ] || r=1
+              grep -q "^$cmd: " /tmp/e || r=1
+              [ $r = 0 ] || { echo "rc=$rc"; cat /tmp/e; }
+              check "$cmd $tgt -> exit 2, one-line message" $r
+            done
+          done
+
+          # Bronze vault: derive the password from the binary, never print it or the flag.
+          cd /vault
+          pw="$(strings -n 8 vault_bronze | grep -E '^[a-z]+-[a-z]+$' | head -n1)"
+          [ -n "$pw" ]; check "bronze password found by strings" $?
+          out="$(printf '%s\n' "$pw" | re-run ./vault_bronze 2>&1)"
+          r=0
+          printf '%s\n' "$out" | grep -q 'ACCESS GRANTED' || r=1
+          printf '%s\n' "$out" | grep -Eq 'CYB307\{[a-z_]+\}' || r=1
+          [ $r = 0 ] || printf '%s\n' "$out" | redact
+          check "bronze vault: right password -> ACCESS GRANTED + flag" $r
+          out="$(printf 'not-it\n' | re-run ./vault_bronze 2>&1)"
+          r=0
+          printf '%s\n' "$out" | grep -q 'ACCESS DENIED' || r=1
+          printf '%s\n' "$out" | grep -Eq 'CYB307\{' && r=1
+          [ $r = 0 ] || printf '%s\n' "$out" | redact
+          check "bronze vault: wrong password -> ACCESS DENIED" $r
+
+          exit $fail
+          EOF
+          docker run --rm --cap-add SYS_PTRACE --security-opt seccomp=unconfined \
+            -v "$GITHUB_WORKSPACE/tests/smoke:/fx:ro" \
+            -v "$GITHUB_WORKSPACE/labs/week01/bin:/vault:ro" \
+            -v "$RUNNER_TEMP/smoke.sh:/tmp/smoke.sh:ro" \
+            "$BASE:$TAG" bash /tmp/smoke.sh </dev/null
+
+      - name: Both images list amd64 and arm64
+        run: |
+          for img in "$BASE" "$GHIDRA"; do
+            archs="$(docker manifest inspect "$img:$TAG" | jq -r '.manifests[].platform.architecture' | sort -u)"
+            echo "$img:$TAG -> $(echo $archs)"
+            echo "$archs" | grep -qx amd64 || { echo "FAIL: $img has no amd64"; exit 1; }
+            echo "$archs" | grep -qx arm64 || { echo "FAIL: $img has no arm64"; exit 1; }
+          done

@@ -37,6 +37,10 @@ RUN set -eux; \
       $CROSS; \
     apt-get clean; rm -rf /var/lib/apt/lists/*
 
+# Build guard: both compilers must exist on every architecture.
+# (two calls: dash's `command -v a b` only reports the last name's status)
+RUN command -v x86_64-linux-gnu-gcc && command -v aarch64-linux-gnu-gcc
+
 # Python tools in a venv (Kali enforces PEP 668). capa/floss come from pip so they work on arm64.
 # g++/python3-dev/cmake are build-only (binary2strings is compiled from source); purged afterwards.
 RUN set -eux; \

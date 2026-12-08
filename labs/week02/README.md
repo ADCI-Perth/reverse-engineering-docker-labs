@@ -22,6 +22,7 @@ The evidence is in `/workspace/week02` inside the workbench (read-only):
 
 | Folder | What |
 |--------|------|
+| `basics/` | six tiny files for the pre-class page "Everything is a number" |
 | `evidence/` | eight files with misleading names (worksheet Part 1 and 2) |
 | `entropy/` | three versions of one ledger (worksheet Part 3) |
 | `tools/` | `entropy.py` |

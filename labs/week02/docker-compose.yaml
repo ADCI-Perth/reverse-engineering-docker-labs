@@ -1,0 +1,36 @@
+# Week 2: the workbench (shell tools) and CyberChef (local, in your browser).
+# Start:     docker compose up -d     (or: make run-week2 / .\re.ps1 run-week 2)
+# Enter:     docker exec -it week02-workbench bash
+# CyberChef: http://localhost:3071
+# No Ghidra this week. The evidence files are data: never run them.
+name: week02
+
+services:
+  workbench:
+    image: ghcr.io/adci-perth/re-base:${RE_TAG:-latest}
+    container_name: week02-workbench
+    hostname: workbench
+    tty: true
+    stdin_open: true
+    command: ["sleep", "infinity"]
+    working_dir: /workspace
+    volumes:
+      - ../../workspace:/workspace
+      - ./bin:/workspace/week02:ro
+    networks:
+      - week02_net
+
+  cyberchef:
+    image: ghcr.io/gchq/cyberchef:11.7.0
+    container_name: week02-cyberchef
+    ports:
+      - "127.0.0.1:3071:8080" # this laptop only (the image serves on 8080)
+    networks:
+      - week02_net
+
+networks:
+  week02_net:
+    name: week02_net
+    ipam:
+      config:
+        - subnet: 10.30.2.0/24

@@ -1,0 +1,3 @@
+#!/bin/sh
+# nightly backup of the shared drive (CYB307 training file)
+tar czf /backup/share-$(date +%F).tar.gz /srv/share

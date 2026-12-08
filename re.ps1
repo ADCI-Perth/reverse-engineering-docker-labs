@@ -7,6 +7,8 @@ param(
 $root = $PSScriptRoot
 $tag = if ($env:RE_TAG) { $env:RE_TAG } else { 'latest' }
 $images = 're-base', 're-ghidra'
+# Third-party images used by some weeks (pinned versions; keep in step with the Makefile and labs).
+$extraImages = @('ghcr.io/gchq/cyberchef:11.7.0')
 
 function Get-WeekName($w) {
   if ($w -notmatch '^\d{1,2}$') { Write-Host 'Give a week number, e.g. 1 or 01.'; exit 2 }
@@ -24,6 +26,10 @@ switch ($Command) {
       docker pull "ghcr.io/adci-perth/${i}:$tag"
       if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     }
+    foreach ($x in $extraImages) {
+      docker pull $x
+      if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    }
   }
   'build-base'   { docker build -t "ghcr.io/adci-perth/re-base:$tag" (Join-Path $root 'images\re-base'); exit $LASTEXITCODE }
   'build-ghidra' { docker build -t "ghcr.io/adci-perth/re-ghidra:$tag" (Join-Path $root 'images\re-ghidra'); exit $LASTEXITCODE }
@@ -38,7 +44,9 @@ switch ($Command) {
     Write-Host ''
     Write-Host "$name is running. Next steps:"
     Write-Host "  docker exec -it $name-workbench bash"
-    Write-Host '  Open http://localhost:3070 for Ghidra'
+    $compose = Get-Content (Join-Path $dir 'docker-compose.yaml') -Raw
+    if ($compose -match '127\.0\.0\.1:3070') { Write-Host '  Open http://localhost:3070 for Ghidra' }
+    if ($compose -match '127\.0\.0\.1:3071') { Write-Host '  Open http://localhost:3071 for CyberChef' }
   }
   'stop-week' {
     $name = Get-WeekName $Week

@@ -2,6 +2,8 @@
 TAG ?= $(or $(RE_TAG),latest)
 export RE_TAG := $(TAG)
 REG := ghcr.io/adci-perth
+# Third-party image used by some weeks (pinned; keep in step with re.ps1 and the labs).
+CYBERCHEF := ghcr.io/gchq/cyberchef:11.7.0
 
 .PHONY: help pull build-base build-ghidra re stop-all clean-all check-setup
 
@@ -11,6 +13,7 @@ help:
 pull:
 	docker pull $(REG)/re-base:$(TAG)
 	docker pull $(REG)/re-ghidra:$(TAG)
+	docker pull $(CYBERCHEF)
 
 build-base:
 	docker build -t $(REG)/re-base:$(TAG) images/re-base
@@ -25,7 +28,8 @@ run-week%:
 	cd labs/$$n && docker compose up -d && \
 	echo "" && echo "$$n is running. Next steps:" && \
 	echo "  docker exec -it $$n-workbench bash" && \
-	echo "  Open http://localhost:3070 for Ghidra"
+	{ ! grep -q "127.0.0.1:3070" docker-compose.yaml || echo "  Open http://localhost:3070 for Ghidra"; } && \
+	{ ! grep -q "127.0.0.1:3071" docker-compose.yaml || echo "  Open http://localhost:3071 for CyberChef"; }
 
 stop-week%:
 	@n=$$(printf "week%02d" $(patsubst 0%,%,$*)); \

@@ -1,0 +1,51 @@
+MATCH THE DECOMPILER: ten C snippets, A to J
+============================================
+match307 holds ten functions, f01 to f10 (main prints "fNN = ..." before each call, so
+you can find them). Each one was compiled from exactly one snippet below, with gcc -O2.
+Function names are hidden: every snippet is called "?".
+
+  struct item { int id; int qty; int price; };
+  struct node { int value; struct node *next; };
+
+A   int ?(const struct item *it) { return it->qty * it->price; }
+
+B   int ?(int v, int lo, int hi) { if (v < lo) return lo; if (v > hi) return hi; return v; }
+
+C   int ?(int x) { return x * 9 / 2 + 3; }
+
+D   int ?(const int *a, int n) { int t = 0; for (int i = 0; i < n; i++) t += a[i]; return t; }
+
+E   int ?(char op, int a, int b) {
+        switch (op) {
+        case '+': return a + b;   case '-': return a - b;   case '*': return a * b;
+        case '/': return b ? a / b : 0;   case '%': return b ? a % b : 0;
+        case '&': return a & b;   case '|': return a | b;   case '^': return a ^ b;
+        default: return 0;
+        }
+    }
+
+F   int ?(unsigned int x) { int c = 0; while (x) { x &= x - 1; c++; } return c; }
+
+G   int ?(int a, int b) {
+        volatile int junk = a; volatile int x = b;
+        junk = junk ^ junk; junk = junk + 13; junk = junk - 13;
+        if ((x * x) % 4 == 2) return a * b - 1;
+        return a + b + junk;
+    }
+
+H   char ?(int mark) {
+        switch (mark / 10) {
+        case 10: case 9: return 'A';  case 8: return 'B';  case 7: return 'C';
+        case 6: return 'D';  case 5: return 'E';  default: return 'F';
+        }
+    }
+
+I   int ?(const struct node *p) { int t = 0; while (p) { t += p->value; p = p->next; } return t; }
+
+J   int ?(const char *s) { int n = 0; while (s[n] != 0) n++; return n; }
+
+Check your matches (any order of pairs):
+  match-check 1 "f01=? f02=? f03=? f04=? f05=?"
+  match-check 2 "f06=? f07=? f08=? f09=? f10=?"
+Each prints a flag made from your answer. Only the right answer gives a flag the
+scoreboard accepts, so check your reasoning before you submit.

@@ -1,0 +1,54 @@
+# Week 5: the workbench (objdump, re-debug, r2 for patching, the Week 5 checkers) and Ghidra (the decompiler).
+# Start:  docker compose up -d     (or: make run-week5 / .\re.ps1 run-week 5)
+# Enter:  docker exec -it week05-workbench bash
+# Ghidra: http://localhost:3070
+name: week05
+
+services:
+  workbench:
+    image: ghcr.io/adci-perth/re-base:${RE_TAG:-latest}
+    container_name: week05-workbench
+    hostname: workbench
+    tty: true
+    stdin_open: true
+    command: ["sleep", "infinity"]
+    mem_limit: 1g         # keeps the whole lab inside a 5 GB Docker budget
+    working_dir: /workspace
+    environment:
+      # patch-check, match-check and field-check live in the read-only tools folder.
+      PATH: /workspace/week05/tools:/opt/re-venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+    cap_add:
+      - SYS_PTRACE          # needed by gdb (re-debug)
+    security_opt:
+      - seccomp=unconfined  # ptrace under emulation on Apple Silicon
+    volumes:
+      - ../../workspace:/workspace
+      - ./bin:/workspace/week05:ro
+    networks:
+      - week05_net
+
+  ghidra:
+    image: ghcr.io/adci-perth/re-ghidra:${RE_TAG:-latest}
+    container_name: week05-ghidra
+    hostname: ghidra
+    ports:
+      - "127.0.0.1:3070:3000"
+    mem_limit: 3g         # Ghidra + its web desktop; with the workbench this stays under 5 GB
+    shm_size: "1gb"
+    volumes:
+      - ../../workspace:/workspace
+      - ./bin:/workspace/week05:ro
+      - cyb307_ghidra_config:/config   # same settings volume as Week 1 (user agreement already accepted)
+    networks:
+      - week05_net
+
+networks:
+  week05_net:
+    name: week05_net
+    ipam:
+      config:
+        - subnet: 10.30.5.0/24
+
+volumes:
+  cyb307_ghidra_config:
+    name: cyb307_ghidra_config

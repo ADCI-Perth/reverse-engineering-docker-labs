@@ -1,0 +1,121 @@
+#!/usr/bin/env python3
+"""patch-check N COPY
+
+Test your patched copy of courier307 for patch N (1 to 4):
+  1  shields never go down        (change bytes inside take_hit only)
+  2  the jump gate opens          (change bytes inside jump_gate only)
+  3  flies with a debugger        (change bytes inside preflight only)
+  4  order 7 is accepted          (change bytes inside command_loop only)
+
+patch-check runs your copy with a fixed list of orders. If the run shows the change, it prints
+a flag made from that run, so only a working patch gives a flag the scoreboard accepts.
+Patch 3 is run with a pretend debugger attached (every ptrace call fails, as under gdb).
+"""
+import hashlib
+import os
+import platform
+import re
+import subprocess
+import sys
+
+FLAG = "CYB307" "{%s}"   # split so the source holds no flag-shaped text
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ORIGINAL = HERE.parent / "ctf" / "courier307"
+FAKE_DEBUGGER = HERE / "fake-debugger.so"
+
+PATCHES = {
+    1: ("take_hit", "1\n1\n1\n5\n6\n", False,
+        lambda t: t.count("Hit! Shields: 3") == 3 and "Game over" not in t,
+        "every hit should leave the shields at 3, and the ship should survive three hits"),
+    2: ("jump_gate", "2\n2\n2\n2\n", False,
+        lambda t: "The jump gate opens." in t and "Now in sector 5." in t,
+        "the fourth jump should open the gate and reach sector 5"),
+    3: ("preflight", "5\n6\n", True,
+        lambda t: "Debugger detected" not in t and "You land and log off." in t,
+        "the game should fly normally even though a debugger is attached"),
+    4: ("command_loop", "7\n5\n6\n", False,
+        lambda t: "CHEAT ACCEPTED" in t and "shields 9" in t,
+        "order 7 should reach the cheat, and the status should then show 9 shields"),
+}
+
+
+def fail(msg, code=1):
+    print(msg)
+    sys.exit(code)
+
+
+def tool(*cmd):
+    return subprocess.run(cmd, capture_output=True, text=True, check=True).stdout
+
+
+def function_range(name):
+    """File offsets [start, end) of a function in the original courier307."""
+    sym = re.search(rf"^([0-9a-f]+) ([0-9a-f]+) [Tt] {name}$", tool("nm", "-S", str(ORIGINAL)), re.M)
+    text = re.search(r"\.text\s+PROGBITS\s+([0-9a-f]+)\s+([0-9a-f]+)", tool("readelf", "-SW", str(ORIGINAL)))
+    if not sym or not text:
+        fail("patch-check: cannot read the original courier307 (is the Week 5 lab running?)", 2)
+    addr, size = int(sym.group(1), 16), int(sym.group(2), 16)
+    start = addr - int(text.group(1), 16) + int(text.group(2), 16)
+    return start, start + size
+
+
+def run(copy, orders, with_debugger):
+    qemu = os.environ.get("RE_FORCE_QEMU") == "1" or platform.machine() != "x86_64"
+    env = dict(os.environ)
+    if qemu:
+        env.setdefault("QEMU_LD_PREFIX", "/usr/x86_64-linux-gnu")
+        cmd = ["qemu-x86_64"] + (["-E", f"LD_PRELOAD={FAKE_DEBUGGER}"] if with_debugger else []) + [str(copy)]
+    else:
+        cmd = [str(copy)]
+        if with_debugger:
+            env["LD_PRELOAD"] = str(FAKE_DEBUGGER)
+    try:
+        p = subprocess.run(cmd, input=orders, capture_output=True, text=True, timeout=5, env=env)
+    except subprocess.TimeoutExpired:
+        fail("Your copy did not finish in 5 seconds (an endless loop?). No flag.")
+    if p.returncode < 0:
+        fail(f"Your copy crashed (signal {-p.returncode}). Check the length of every instruction you changed. No flag.")
+    return p.stdout, p.returncode
+
+
+def main(argv):
+    if len(argv) != 2 or not argv[0].isdigit() or int(argv[0]) not in PATCHES:
+        print(__doc__.strip())
+        return 0 if argv and argv[0] in ("-h", "--help") else 2
+    n, copy = int(argv[0]), Path(argv[1]).resolve()
+    func, orders, with_debugger, works, hint = PATCHES[n]
+    if not copy.is_file():
+        fail(f"patch-check: cannot find {argv[1]}")
+    if copy == ORIGINAL.resolve():
+        fail("patch-check: that is the original. Copy it to /workspace/week05-work and patch the copy.")
+    orig, mine = ORIGINAL.read_bytes(), copy.read_bytes()
+    if len(mine) != len(orig):
+        fail(f"Your copy is {len(mine)} bytes and the original is {len(orig)}. "
+             "Patch bytes in place: never insert or delete any.")
+    changed = [i for i in range(len(orig)) if orig[i] != mine[i]]
+    if not changed:
+        fail("Your copy is identical to the original: nothing is patched yet.")
+    start, end = function_range(func)
+    outside = [i for i in changed if not start <= i < end]
+    if outside:
+        fail(f"Patch {n} must only change bytes inside {func} (file offsets {start:#x} to {end - 1:#x}). "
+             f"Your copy also changes offset {outside[0]:#x}.")
+    if not os.access(copy, os.X_OK):
+        fail(f"Your copy is not executable. Run: chmod +x {argv[1]}  (Ghidra's export does not set it.)")
+    print(f"Changed bytes inside {func}: {len(changed)}. Running your copy with orders: "
+          + orders.strip().replace("\n", " ")
+          + (" (with a pretend debugger attached)" if with_debugger else ""))
+    out, rc = run(copy, orders, with_debugger)
+    print("-" * 60 + "\n" + out.rstrip() + f"\n[exit code {rc}]\n" + "-" * 60)
+    if not works(out):
+        fail(f"Not yet: {hint}. No flag.")
+    transcript = out + f"\n[exit {rc}]"
+    digest = hashlib.sha256(f"cyb307-week05:patch{n}:{transcript}".encode()).hexdigest()[:12]
+    print(f"Patch {n} works. Flag: {FLAG % digest}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

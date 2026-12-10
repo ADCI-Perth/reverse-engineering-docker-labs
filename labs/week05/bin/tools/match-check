@@ -1,0 +1,40 @@
+#!/usr/bin/env python3
+"""match-check PART "fNN=X fNN=X ..."
+
+Part 1: f01 to f05.   Part 2: f06 to f10.   X is a snippet letter, A to J (see snippets.txt).
+Example:  match-check 1 "f01=A f02=B f03=C f04=D f05=E"
+
+Prints a flag made from your answer. Only the right answer gives a flag the scoreboard
+accepts: nothing here tells you whether a match is right, so check your reasoning first.
+"""
+import hashlib
+import re
+import sys
+
+FLAG = "CYB307" "{%s}"   # split so the source holds no flag-shaped text
+
+PARTS = {1: [f"f{i:02d}" for i in range(1, 6)], 2: [f"f{i:02d}" for i in range(6, 11)]}
+
+
+def main(argv):
+    if len(argv) != 2 or argv[0] not in ("1", "2"):
+        print(__doc__.strip())
+        return 0 if argv and argv[0] in ("-h", "--help") else 2
+    part, want = int(argv[0]), PARTS[int(argv[0])]
+    pairs = re.findall(r"\b(f\d\d)\s*=\s*([A-Ja-j])\b", argv[1])
+    got = {f.lower(): x.upper() for f, x in pairs}
+    if len(pairs) != 5 or sorted(got) != want:
+        print(f"match-check: give exactly one letter for each of {', '.join(want)}, like: "
+              + " ".join(f"{f}=?" for f in want))
+        return 1
+    if len(set(got.values())) != 5:
+        print("match-check: each snippet was used once only; you gave the same letter twice.")
+        return 1
+    answer = " ".join(f"{f}={got[f]}" for f in want)
+    digest = hashlib.sha256(f"cyb307-week05:match{part}:{answer}".encode()).hexdigest()[:12]
+    print(f"Your answer: {answer}\nFlag: {FLAG % digest}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

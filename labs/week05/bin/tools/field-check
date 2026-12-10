@@ -1,0 +1,29 @@
+#!/usr/bin/env python3
+"""field-check C2-NAME USER:PASSWORD
+
+Mirage 307's field report: the C2 name from its hidden string table, and the third default
+login in its list (as user:password). Example:  field-check example.invalid user:secret
+
+Prints a flag made from your answer. Only the right answer gives a flag the scoreboard accepts.
+"""
+import hashlib
+import sys
+
+FLAG = "CYB307" "{%s}"   # split so the source holds no flag-shaped text
+
+
+def main(argv):
+    if len(argv) != 2 or argv[0] in ("-h", "--help"):
+        print(__doc__.strip())
+        return 0 if argv and argv[0] in ("-h", "--help") else 2
+    c2, login = argv[0].strip().lower(), argv[1].strip()
+    if "." not in c2 or ":" not in login:
+        print("field-check: the C2 name looks like a domain (it has dots); the login looks like user:password.")
+        return 1
+    digest = hashlib.sha256(f"cyb307-week05:field:{c2} {login}".encode()).hexdigest()[:12]
+    print(f"Your report: C2 {c2}, login {login}\nFlag: {FLAG % digest}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

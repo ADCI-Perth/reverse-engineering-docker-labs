@@ -1,0 +1,49 @@
+#!/usr/bin/env python3
+"""asm-view FILE.c [-O0|-O1|-O2|-O3] [--arm] [--fn NAME]
+
+Compile a C file to assembly and show only the parts worth reading: function names,
+instructions and the labels that jumps go to. x86-64 (Intel syntax) unless you add --arm.
+"""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import asmlib  # noqa: E402
+
+
+def main(argv):
+    if not argv or argv[0] in ("-h", "--help"):
+        print(__doc__.strip())
+        return 0
+    src, opt, arch, fn = None, 0, "x86", None
+    args = iter(argv)
+    for a in args:
+        if a in ("-O0", "-O1", "-O2", "-O3"):
+            opt = int(a[2])
+        elif a == "--arm":
+            arch = "arm"
+        elif a == "--fn":
+            fn = next(args, None)
+            if fn is None:
+                asmlib.fail("--fn needs a function name, for example: --fn add")
+        elif a.endswith(".c"):
+            src = Path(a)
+        else:
+            asmlib.fail(f"asm-view: did not understand '{a}'. Try: asm-view lesson.c -O2 --fn max")
+    if src is None or not src.is_file():
+        asmlib.fail("asm-view: give it a .c file that exists, for example: asm-view lesson.c")
+    try:
+        lines = asmlib.normalise(asmlib.compile_asm(src, arch, opt), arch)
+    except asmlib.ToolError as e:
+        asmlib.fail(str(e))
+    if fn:
+        lines = asmlib.function_block(lines, fn)
+        if not lines:
+            asmlib.fail(f"asm-view: no function called {fn} in {src.name}.")
+    print(f"# {src.name}: {asmlib.ARCH_NAMES[arch]}, -O{opt}")
+    print("\n".join(lines))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

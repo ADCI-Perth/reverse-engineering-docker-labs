@@ -1,0 +1,32 @@
+# Week 3: the workbench only (compilers, objdump, qemu, and the Week 3 tools).
+# Start:  docker compose up -d     (or: make run-week3 / .\re.ps1 run-week 3)
+# Enter:  docker exec -it week03-workbench bash
+# No Ghidra this week: we read assembly straight from the compiler.
+name: week03
+
+services:
+  workbench:
+    image: ghcr.io/adci-perth/re-base:${RE_TAG:-latest}
+    container_name: week03-workbench
+    hostname: workbench
+    tty: true
+    stdin_open: true
+    command: ["sleep", "infinity"]
+    mem_limit: 1g         # keeps the whole lab inside a 5 GB Docker budget
+    working_dir: /workspace
+    environment:
+      # asm-view and guess-check live in the read-only tools folder.
+      PATH: /workspace/week03/tools:/opt/re-venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+      PYTHONDONTWRITEBYTECODE: "1"
+    volumes:
+      - ../../workspace:/workspace
+      - ./bin:/workspace/week03:ro
+    networks:
+      - week03_net
+
+networks:
+  week03_net:
+    name: week03_net
+    ipam:
+      config:
+        - subnet: 10.30.3.0/24

@@ -1,0 +1,92 @@
+#!/usr/bin/env python3
+"""guess-check N FILE.c
+
+Compile your C guess for mystery N exactly the way the snippet was compiled, and compare.
+  MATCH    your C gives the same instructions: you get the flag.
+  DIFF     the two listings side by side, so you can see where yours differs.
+"""
+import difflib
+import re
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import asmlib  # noqa: E402
+
+CTF_DIR = HERE.parent / "ctf"
+
+
+def read_snippet(name):
+    path = CTF_DIR / f"{name}.s"
+    if not path.is_file():
+        asmlib.fail(f"guess-check: cannot find {path}")
+    text = path.read_text(encoding="utf-8")
+    m = re.search(r"^# Compiled for .* by: (.*)$", text, re.M)
+    body = [line for line in text.splitlines() if not line.startswith("#")]
+    while body and body[0] == "":
+        body.pop(0)
+    while body and body[-1] == "":
+        body.pop()
+    return body, (m.group(1).strip() if m else "")
+
+
+def side_by_side(left, right, width=38):
+    rows = [f"{'snippet':<{width}} | yours", "-" * width + "-+-" + "-" * width]
+    sm = difflib.SequenceMatcher(a=left, b=right, autojunk=False)
+    for op, a1, a2, b1, b2 in sm.get_opcodes():
+        span = max(a2 - a1, b2 - b1)
+        for k in range(span):
+            l = left[a1 + k] if a1 + k < a2 else ""
+            r = right[b1 + k] if b1 + k < b2 else ""
+            mark = " " if op == "equal" else "*"
+            rows.append(f"{l:<{width}}{mark}| {r}")
+    return "\n".join(rows)
+
+
+def main(argv):
+    if len(argv) != 2 or argv[0] in ("-h", "--help"):
+        print(__doc__.strip())
+        return 0 if argv and argv[0] in ("-h", "--help") else 2
+    snippets = asmlib.load_snippets()
+    key = argv[0] if argv[0].startswith("mystery") else f"mystery{argv[0]}"
+    if key not in snippets:
+        asmlib.fail(f"guess-check: there is no mystery {argv[0]}. Pick 1 to {len(snippets)}.")
+    meta, src = snippets[key], Path(argv[1])
+    if not src.is_file():
+        asmlib.fail(f"guess-check: cannot find {src}")
+    if not re.search(rf"\b{key}\s*\(", src.read_text(encoding="utf-8", errors="replace")):
+        asmlib.fail(f"guess-check: your file needs a function called {key}: {meta['signature']}")
+    expected, snippet_compiler = read_snippet(key)
+    try:
+        mine = asmlib.function_block(asmlib.normalise(asmlib.compile_asm(src, meta["arch"], meta["opt"]), meta["arch"]), key)
+    except asmlib.ToolError as e:
+        asmlib.fail(str(e))
+
+    def give_flag():
+        try:
+            output = asmlib.behaviour(src, key, meta["tests"])
+        except asmlib.ToolError as e:
+            asmlib.fail(str(e))
+        print("Flag: " + asmlib.flag_for(key, output))
+
+    if mine == expected:
+        print(f"MATCH: your C compiles to exactly the same {len(expected) - 1} lines as {key}.s")
+        give_flag()
+        return 0
+    same = sum(1 for a, b in zip(expected, mine) if a == b)
+    print(f"DIFF: {key}.s and your code differ (* marks the lines). {same} lines line up so far.\n")
+    print(side_by_side(expected, mine))
+    local = asmlib.compiler_id(meta["arch"])
+    if snippet_compiler and local != snippet_compiler:
+        print(f"\nNote: the snippet was made by\n  {snippet_compiler}\nbut your lab has\n  {local}\n"
+              "Small differences can come from that alone. If you are sure your C is right,\n"
+              "this flag comes from what your function does, not from the listing:")
+        give_flag()
+    else:
+        print("\nNo flag yet. Change your C and try again.")
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

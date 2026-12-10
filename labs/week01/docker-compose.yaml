@@ -12,6 +12,7 @@ services:
     tty: true
     stdin_open: true
     command: ["sleep", "infinity"]
+    mem_limit: 1g         # keeps the whole lab inside a 5 GB Docker budget
     working_dir: /workspace
     cap_add:
       - SYS_PTRACE          # needed by gdb / strace (re-debug, re-trace)
@@ -29,7 +30,7 @@ services:
     hostname: ghidra
     ports:
       - "127.0.0.1:3070:3000"
-    mem_limit: 3g
+    mem_limit: 3g         # Ghidra + its web desktop; with the workbench this stays under 5 GB
     shm_size: "1gb"
     volumes:
       - ../../workspace:/workspace

@@ -13,6 +13,7 @@ services:
     tty: true
     stdin_open: true
     command: ["sleep", "infinity"]
+    mem_limit: 1g         # keeps the whole lab inside a 5 GB Docker budget
     working_dir: /workspace
     volumes:
       - ../../workspace:/workspace
@@ -22,6 +23,7 @@ services:
 
   cyberchef:
     image: ghcr.io/gchq/cyberchef:11.7.0
+    mem_limit: 256m       # a small web server; the work happens in your browser
     container_name: week02-cyberchef
     ports:
       - "127.0.0.1:3071:8080" # this laptop only (the image serves on 8080)

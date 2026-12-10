@@ -28,7 +28,7 @@ Docker Desktop -> **Settings -> Resources**:
 
 | Setting | Value |
 |---------|-------|
-| Memory | **at least 4 GB**; **5.5 to 6 GB recommended** |
+| Memory | **at least 4 GB**; **5 GB recommended** (more is not needed: every lab is capped to fit in 5 GB) |
 | Swap | **0 to 1 GB on an 8 GB laptop** (more swap just fills your disk) |
 
 Click **Apply & restart**.

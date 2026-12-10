@@ -9,7 +9,7 @@ and Ghidra. Report to your lecturer when you are ready.
 
 ## Set up (under 15 minutes)
 
-You need Docker Desktop, set to **at least 4 GB of memory (5.5–6 GB recommended)**
+You need Docker Desktop, set to **at least 4 GB of memory (5 GB recommended)**
 (Docker Desktop -> Settings -> Resources). On an 8 GB laptop, also set swap to
 0–1 GB. On Windows use PowerShell from the
 repository folder. On Mac or Linux use a terminal.

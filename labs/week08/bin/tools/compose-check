@@ -1,0 +1,121 @@
+#!/usr/bin/env python3
+"""compose-check FILE
+
+Reads a Docker Compose file (it never runs it) and reports anything that would let a sample
+escape to the host, reach the real internet, or damage the evidence. Use it on your safe copy
+of the Case File 08 sandbox (keep `name: case08`): it passes when every service is contained and
+the sandbox still does its job, with the samples read-only and somewhere to write reports.
+"""
+import ipaddress
+import sys
+
+import yaml
+
+HOST_PATHS = ("/var/run/docker.sock", "/run/docker.sock", "/proc", "/sys", "/etc", "/root", "/home", "/dev")
+SAFE_CAPS = {"SYS_PTRACE"}   # debugging is the only extra power an analysis box needs
+
+
+def _source(v):
+    if isinstance(v, dict):
+        return str(v.get("source", "")), str(v.get("target", "")), bool(v.get("read_only"))
+    parts = str(v).split(":")
+    return parts[0], parts[1] if len(parts) > 1 else "", len(parts) > 2 and "ro" in parts[2].split(",")
+
+
+def check(doc):
+    problems, notes = [], []
+    nets = doc.get("networks") or {}
+    services = doc.get("services") or {}
+    case08 = doc.get("name") == "case08"   # the Case File 08 sandbox must still do its job
+    if case08 and "sandbox" not in services:
+        problems.append("there is no 'sandbox' service any more: the lab still has to analyse samples")
+    for name, s in services.items():
+        s = s or {}
+        where = f"{name}:"
+        if s.get("privileged"):
+            problems.append(f"{where} privileged gives the container (almost) every power the host has")
+        for key in ("pid", "ipc", "uts", "userns_mode"):
+            if str(s.get(key, "")).lower() == "host":
+                problems.append(f"{where} {key}: host shares the host's {key} namespace")
+        if str(s.get("network_mode", "")).startswith(("host", "bridge")):
+            problems.append(f"{where} network_mode: {s['network_mode']} gives it a route to the real network")
+        caps = {str(c).upper().replace("CAP_", "") for c in s.get("cap_add") or []}
+        if caps - SAFE_CAPS:
+            problems.append(f"{where} cap_add {sorted(caps - SAFE_CAPS)}: more power than analysis needs")
+        for o in s.get("security_opt") or []:
+            o = str(o).lower().replace(":", "=")
+            if "unconfined" in o and not o.startswith("seccomp"):
+                problems.append(f"{where} security_opt {o} turns off a host protection")
+            if o.startswith("seccomp") and "unconfined" in o:
+                notes.append(f"{where} seccomp=unconfined: only acceptable with SYS_PTRACE for debugging")
+        dns = s.get("dns") or []
+        for d in [dns] if isinstance(dns, str) else dns:
+            try:
+                private = ipaddress.ip_address(str(d)).is_private
+            except ValueError:
+                private = False
+            if not private:
+                problems.append(f"{where} dns {d} is a real resolver; samples should only reach a fake one")
+        if s.get("devices"):
+            problems.append(f"{where} devices pass host hardware into the container")
+        if str(s.get("restart", "no")) not in ("no", "False", "false"):
+            problems.append(f"{where} restart: {s['restart']} runs the sample again after every crash and reboot")
+        for p in s.get("ports") or []:
+            p = str(p.get("published", "")) if isinstance(p, dict) else str(p)
+            if not p.startswith(("127.0.0.1:", "localhost:")):
+                problems.append(f"{where} port {p} is open to the whole network; bind it to 127.0.0.1")
+        for v in s.get("volumes") or []:
+            src, dst, ro = _source(v)
+            if src == "/" or any(src == h or src.startswith(h + "/") for h in HOST_PATHS):
+                problems.append(f"{where} volume {src} gives the container the host's {src}")
+            if "sample" in src and not ro:
+                problems.append(f"{where} {src} is writable: samples are evidence, mount them read-only (:ro)")
+        cmd = " ".join(map(str, s.get("command") or [])) if isinstance(s.get("command"), list) else str(s.get("command") or "")
+        if "chmod +x" in cmd or "run-all" in cmd:
+            problems.append(f"{where} its command makes samples executable and runs them with nobody watching")
+        if not (s.get("mem_limit") or ((s.get("deploy") or {}).get("resources") or {}).get("limits")):
+            problems.append(f"{where} no mem_limit: a runaway sample can starve the laptop")
+        # Anything that touches samples must sit only on internal networks. A viewer that only
+        # reads reports may use an ordinary network to publish a 127.0.0.1 port.
+        holds_samples = name == "sandbox" or any("sample" in _source(v)[0] for v in s.get("volumes") or [])
+        snets = s.get("networks") or []
+        snets = list(snets) if isinstance(snets, (list, dict)) else []
+        if "network_mode" not in s and holds_samples:
+            if not snets:
+                problems.append(f"{where} on Docker's default network, which has a route out; use an internal network")
+            for n in snets:
+                if not (nets.get(n) or {}).get("internal"):
+                    problems.append(f"{where} network {n} is not internal: true")
+    sb = (services.get("sandbox") or {}) if case08 else {}
+    vols = [_source(v) for v in sb.get("volumes") or []]
+    if sb and not any("sample" in s and ro for s, _, ro in vols):
+        problems.append("sandbox: it no longer has the samples mounted read-only")
+    if sb and not any("report" in s and not ro for s, _, ro in vols):
+        problems.append("sandbox: it has nowhere to write reports any more")
+    return problems, notes
+
+
+def main(argv):
+    if len(argv) != 1 or argv[0] in ("-h", "--help"):
+        print(__doc__.strip())
+        return 0 if argv and argv[0] in ("-h", "--help") else 2
+    try:
+        with open(argv[0], encoding="utf-8") as f:
+            doc = yaml.safe_load(f) or {}
+    except (OSError, yaml.YAMLError) as e:
+        print(f"compose-check: cannot read {argv[0]}: {e}")
+        return 2
+    problems, notes = check(doc)
+    for p in problems:
+        print(f"UNSAFE  {p}")
+    for n in notes:
+        print(f"NOTE    {n}")
+    if problems:
+        print(f"{len(problems)} problem(s). Not safe to run yet.")
+        return 1
+    print("SAFE: every service is contained and the sandbox can still do its job.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

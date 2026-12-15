@@ -1,0 +1,30 @@
+# DO NOT RUN THIS FILE. It is evidence for Case File 08.
+# A contractor set up this "malware sandbox" on a shared analysis laptop. Read it, find every
+# setting that gives a sample power over the host, a way out to the internet, or a way to
+# damage the evidence, and write a safe copy. Check your copy with compose-check.
+name: case08
+
+services:
+  sandbox:
+    image: case08-sandbox:do-not-run
+    container_name: case08-sandbox
+    privileged: true
+    pid: host
+    network_mode: host
+    cap_add: [ALL]
+    security_opt: [apparmor=unconfined]
+    dns: 8.8.8.8
+    volumes:
+      - ./samples:/samples
+      - ./reports:/reports
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /:/host
+    restart: always
+    command: ["sh", "-c", "chmod +x /samples/* && /samples/run-all.sh"]
+
+  dashboard:
+    image: case08-dashboard:do-not-run
+    container_name: case08-dashboard
+    ports: ["8080:8080"]
+    volumes:
+      - ./reports:/reports:ro

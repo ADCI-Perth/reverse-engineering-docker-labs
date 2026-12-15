@@ -1,0 +1,33 @@
+# Week 8: safe handling. One workbench on an internal network; nothing is executed this week.
+# Start:  docker compose up -d     (or: make run-week8 / .\re.ps1 run-week 8)
+# Enter:  docker exec -it week08-workbench bash
+name: week08
+
+services:
+  workbench:
+    image: ghcr.io/adci-perth/re-base:${RE_TAG:-latest}
+    container_name: week08-workbench
+    hostname: workbench
+    tty: true
+    stdin_open: true
+    command: ["sleep", "infinity"]
+    mem_limit: 1g
+    working_dir: /workspace
+    environment:
+      # compose-check, audit-check and macro-check live in the read-only tools folder.
+      PATH: /workspace/week08/tools:/opt/re-venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+    # No extra capabilities: this week reads files, it does not run or debug them.
+    volumes:
+      - ../../workspace:/workspace
+      - ./bin:/workspace/week08:ro
+      - ../week07/docker-compose.yaml:/workspace/week08-examples/week07-compose.yaml:ro
+    networks:
+      - week08_net
+
+networks:
+  week08_net:
+    name: week08_net
+    internal: true          # no route to the internet
+    ipam:
+      config:
+        - subnet: 10.30.8.0/24

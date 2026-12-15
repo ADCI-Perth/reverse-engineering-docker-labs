@@ -1,0 +1,48 @@
+#!/usr/bin/env python3
+"""macro-check ITEM ANSWER
+
+Case File 08 (Containment breach): report what the invoice macro would do, and get a flag.
+ITEM is one of:
+  url    the full web address it would download from          e.g. http://host.example.invalid/a/b.txt
+  drop   the file name it would save the download as (name only, no folder)   e.g. report.pdf
+
+Only the right answer gives a flag the scoreboard accepts, so a wrong flag just means
+"look again". Nothing here knows the answers.
+"""
+import hashlib
+import re
+import sys
+
+FLAG = "CYB307" "{%s}"   # split so the source holds no flag-shaped text
+ITEMS = ("url", "drop")
+
+
+def normalise(item, a):
+    a = a.strip().strip("'\"")
+    if item == "url":
+        m = re.fullmatch(r"(https?)://([^/]+)(/.*)?", a, re.I)
+        if not m:
+            raise ValueError("give the full address, starting http:// or https://")
+        return f"{m.group(1).lower()}://{m.group(2).lower()}{m.group(3) or '/'}"
+    a = re.split(r"[\\/]", a)[-1]
+    if not re.fullmatch(r"[^\s]+\.[A-Za-z0-9]+", a):
+        raise ValueError("give a file name with its extension, like report.pdf")
+    return a.lower()
+
+
+def main(argv):
+    if len(argv) != 2 or argv[0] in ("-h", "--help") or argv[0] not in ITEMS:
+        print(__doc__.strip())
+        return 0 if argv and argv[0] in ("-h", "--help") else 2
+    try:
+        ans = normalise(argv[0], argv[1])
+    except ValueError as e:
+        print(f"macro-check: {e}")
+        return 1
+    digest = hashlib.sha256(f"cyb307-week08:{argv[0]}:{ans}".encode()).hexdigest()[:12]
+    print(f"Your finding: {argv[0]} = {ans}\nFlag: {FLAG % digest}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

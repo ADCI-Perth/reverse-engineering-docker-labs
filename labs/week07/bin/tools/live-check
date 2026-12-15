@@ -1,0 +1,50 @@
+#!/usr/bin/env python3
+"""live-check ITEM ANSWER
+
+Case File 07 (Live fire): report one thing you saw GhostBeacon v2 do and get a flag for it.
+ITEM is one of:
+  dns      the server name it looks up first                  e.g. api.example.invalid
+  drop     the full path of the file it writes                e.g. /tmp/folder/file.txt
+  backup   its backup server name (never used in this lab)    e.g. spare.example.invalid
+
+The fourth flag is not checked here: it is in what the fake server sends back.
+Prints a flag made from your answer. Only the right answer gives a flag the scoreboard accepts,
+so a wrong flag just means "look again". Nothing here knows the answers.
+"""
+import hashlib
+import re
+import sys
+
+FLAG = "CYB307" "{%s}"   # split so the source holds no flag-shaped text
+ITEMS = ("dns", "drop", "backup")
+
+
+def normalise(item, answer):
+    a = answer.strip().strip("'\"")
+    if item in ("dns", "backup"):
+        a = a.lower().rstrip(".")
+        if not re.fullmatch(r"([a-z0-9-]+\.)+[a-z]+", a):
+            raise ValueError("give a server name, like api.example.invalid")
+        return a
+    if not a.startswith("/"):
+        raise ValueError("give the full path, starting with /")
+    return a
+
+
+def main(argv):
+    if len(argv) != 2 or argv[0] in ("-h", "--help") or argv[0] not in ITEMS:
+        print(__doc__.strip())
+        return 0 if argv and argv[0] in ("-h", "--help") else 2
+    item = argv[0]
+    try:
+        ans = normalise(item, argv[1])
+    except ValueError as e:
+        print(f"live-check: {e}")
+        return 1
+    digest = hashlib.sha256(f"cyb307-week07:{item}:{ans}".encode()).hexdigest()[:12]
+    print(f"Your finding: {item} = {ans}\nFlag: {FLAG % digest}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

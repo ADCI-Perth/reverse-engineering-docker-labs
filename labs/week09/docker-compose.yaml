@@ -1,0 +1,70 @@
+# Week 9: the workbench (upx, entropy.py, readelf, xxd, FLOSS, case-check), Ghidra and CyberChef.
+# Start:  docker compose up -d     (or: make run-week9 / .\re.ps1 run-week 9)
+# Enter:  docker exec -it week09-workbench bash
+# Ghidra: http://localhost:3070      CyberChef: http://localhost:3071
+#
+# Static analysis. The workbench sits on an internal network with no route out, and the sprint
+# sample is not executable (only the harmless lesson programs run). Ghidra and CyberChef sit on a
+# second network so their web pages can reach your browser; they only read files.
+name: week09
+
+services:
+  workbench:
+    image: ghcr.io/adci-perth/re-base:${RE_TAG:-latest}
+    container_name: week09-workbench
+    hostname: workbench
+    tty: true
+    stdin_open: true
+    command: ["sleep", "infinity"]
+    mem_limit: 1g         # keeps the whole lab inside a 5 GB Docker budget
+    working_dir: /workspace
+    environment:
+      # case-check lives in the read-only tools folder.
+      PATH: /workspace/week09/tools:/opt/re-venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+    # No SYS_PTRACE this week: nothing is debugged (that is Week 10).
+    volumes:
+      - ../../workspace:/workspace
+      - ./bin:/workspace/week09:ro
+    networks:
+      - week09_net
+
+  ghidra:
+    image: ghcr.io/adci-perth/re-ghidra:${RE_TAG:-latest}
+    container_name: week09-ghidra
+    hostname: ghidra
+    ports:
+      - "127.0.0.1:3070:3000"
+    mem_limit: 3g         # Ghidra + its web desktop
+    shm_size: "1gb"
+    volumes:
+      - ../../workspace:/workspace
+      - ./bin:/workspace/week09:ro
+      - cyb307_ghidra_config:/config   # same settings volume as Week 1 (user agreement already accepted)
+    networks:
+      - week09_web
+
+  cyberchef:
+    image: ghcr.io/gchq/cyberchef:11.7.0
+    container_name: week09-cyberchef
+    mem_limit: 256m       # a small web server; the work happens in your browser
+    ports:
+      - "127.0.0.1:3071:8080" # this laptop only (the image serves on 8080)
+    networks:
+      - week09_web
+
+networks:
+  week09_net:
+    name: week09_net
+    internal: true        # no route to the internet from the workbench
+    ipam:
+      config:
+        - subnet: 10.30.9.0/24
+  week09_web:
+    name: week09_web
+    ipam:
+      config:
+        - subnet: 10.30.19.0/24
+
+volumes:
+  cyb307_ghidra_config:
+    name: cyb307_ghidra_config

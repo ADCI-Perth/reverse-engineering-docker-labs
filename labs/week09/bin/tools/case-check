@@ -1,0 +1,65 @@
+#!/usr/bin/env python3
+"""case-check ITEM ANSWER
+
+Case File 09 (Shrink-wrapped): report one finding and get a flag for it.
+ITEM is one of:
+  marker     the 4 characters written over every UPX! marker in kworker-update     e.g. ABC!
+  unpacked   the SHA-256 of kworker-update once repaired and unpacked (64 hex)      e.g. 9f86d0...
+  key        GhostBeacon's config key, exactly as written (8 characters)           e.g. abcd1234
+  c2         the C2 server name in its decoded config                              e.g. host.example.invalid
+  drop       the full address the crontab line downloads from                      e.g. http://host.invalid/file
+
+Prints a flag made from your answer. Only the right answer gives a flag the scoreboard accepts,
+so a wrong flag just means "look again". Nothing here knows the answers.
+"""
+import hashlib
+import re
+import sys
+
+FLAG = "CYB307" "{%s}"   # split so the source holds no flag-shaped text
+ITEMS = ("marker", "unpacked", "key", "c2", "drop")
+
+
+def normalise(item, answer):
+    a = answer.strip().strip("'\"").strip()
+    if item == "marker":
+        if len(a) != 4 or not a.isprintable():
+            raise ValueError("the marker is 4 characters, like ABC!")
+        return a.upper()
+    if item == "unpacked":
+        a = a.split()[0].lower() if a else a
+        if not re.fullmatch(r"[0-9a-f]{64}", a):
+            raise ValueError("give the 64-character SHA-256 from sha256sum")
+        return a
+    if item == "key":
+        if len(a) != 8:
+            raise ValueError("the key is 8 characters")
+        return a
+    if item == "c2":
+        a = a.lower().rstrip(".")
+        if "/" in a or ":" in a or "." not in a:
+            raise ValueError("give the server name only, like host.example.invalid")
+        return a
+    m = re.fullmatch(r"(https?)://([^/\s]+)(/\S*)?", a, re.I)
+    if not m:
+        raise ValueError("give the full address, starting http:// or https://")
+    return f"{m.group(1).lower()}://{m.group(2).lower()}{m.group(3) or '/'}"
+
+
+def main(argv):
+    if len(argv) != 2 or argv[0] in ("-h", "--help") or argv[0] not in ITEMS:
+        print(__doc__.strip())
+        return 0 if argv and argv[0] in ("-h", "--help") else 2
+    item = argv[0]
+    try:
+        ans = normalise(item, argv[1])
+    except ValueError as e:
+        print(f"case-check: {e}")
+        return 1
+    digest = hashlib.sha256(f"cyb307-week09:{item}:{ans}".encode()).hexdigest()[:12]
+    print(f"Your finding: {item} = {ans}\nFlag: {FLAG % digest}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
